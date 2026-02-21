@@ -10,15 +10,27 @@ class ImportDemoTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_creates_a_demo_from_pasted_content(): void
+    public function test_it_creates_a_demo_from_manual_sections(): void
     {
         $response = $this->postJson('/api/import', [
-            'content' => '<h1>Consultoría digital</h1><p>Servicios de estrategia y desarrollo web.</p>',
-            'cta_label' => 'Pedir propuesta',
+            'hero' => [
+                'headline' => 'Consultoria digital',
+                'subheadline' => 'Servicios de estrategia y desarrollo web.',
+                'image_mode' => 'none',
+            ],
+            'sections' => [
+                [
+                    'title' => 'Servicios',
+                    'body' => 'Ofrecemos estrategia y desarrollo a medida.',
+                    'image_mode' => 'none',
+                ],
+            ],
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('demo.status', 'fallback')
+            ->assertJsonPath('demo.status', 'ok')
+            ->assertJsonPath('payload.hero.headline', 'Consultoria digital')
+            ->assertJsonPath('payload.blocks.0.title', 'Servicios')
             ->assertJsonStructure([
                 'demo' => ['token', 'status', 'share_url'],
                 'payload' => ['meta', 'hero', 'blocks'],

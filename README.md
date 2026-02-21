@@ -17,6 +17,9 @@ Laravel 12 + Inertia (Vue) para convertir una HOME existente (URL o pegado) en u
 4. `GET /d/{token}`: preview compartible.
 5. `PATCH /api/demos/{token}/quick-edit`: retoques rápidos (H1/subtítulo/CTA).
 
+http://127.0.0.1:8000/
+
+
 ## Estados de importación
 
 - `ok`: import completo.

@@ -1,3 +1,91 @@
+@import './icons.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@font-face {
+    font-family: 'Gabii';
+    src: url('/fonts/gabii-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Gabii';
+    src: url('/fonts/gabii-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Obviously';
+    src: url('/fonts/Obviously.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Nioicon';
+    src: url('/fonts/Nioicon.woff') format('woff'),
+         url('/fonts/Nioicon.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+body {
+    font-family: 'Gabii', 'Segoe UI', Arial, sans-serif;
+}
+
+h1 {
+    font-family: 'Obviously', 'Gabii', 'Segoe UI', Arial, sans-serif;
+}
+
+.bg-slate-950 {
+    --tw-bg-opacity: 1;
+    background-color: #1f2937;
+}
+
+.max-w-6xl {
+    max-width: 82rem;
+}
+
+.p2p-ul {
+    margin-top: 1rem;
+    display: grid;
+    gap: 0.65rem;
+}
+
+.p2p-li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+}
+
+.p2p-li-icon-wrap {
+    margin-top: 0.1rem;
+    position: relative;
+    height: 1.5rem;
+    width: 1.5rem;
+    flex: 0 0 auto;
+}
+
+.p2p-li-icon-img {
+    display: none;
+    position: absolute;
+    inset: 0;
+    height: 1.5rem;
+    width: 1.5rem;
+    object-fit: contain;
+}
+
+.p2p-li-icon-fallback {
+    display: block;
+    height: 1.5rem;
+    width: 1.5rem;
+    color: #16a34a;
+}

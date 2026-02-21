@@ -26,8 +26,13 @@ class ImageDownloader
                     ->get($url);
 
                 if (! $response->successful()) {
-                    $assets[$index]['stored_path'] = null;
-                    continue;
+                    $response = Http::timeout((int) config('paste2page.import.timeout', 15))
+                        ->withOptions(['verify' => false])
+                        ->get($url);
+                    if (! $response->successful()) {
+                        $assets[$index]['stored_path'] = null;
+                        continue;
+                    }
                 }
 
                 $extension = $this->extensionFromResponse(

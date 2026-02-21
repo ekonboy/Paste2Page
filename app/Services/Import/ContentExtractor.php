@@ -38,6 +38,10 @@ class ContentExtractor
 
         $links = [];
         foreach ($xpath->query('//a[@href]') as $node) {
+            if ($this->isHiddenNode($node)) {
+                continue;
+            }
+
             $href = trim((string) $node->attributes?->getNamedItem('href')?->nodeValue);
             $label = trim($node->textContent ?? '');
 
@@ -53,6 +57,10 @@ class ContentExtractor
 
         $images = [];
         foreach ($xpath->query('//img') as $node) {
+            if ($this->isHiddenNode($node)) {
+                continue;
+            }
+
             $src = trim(
                 (string) ($node->attributes?->getNamedItem('src')?->nodeValue
                 ?: $node->attributes?->getNamedItem('data-src')?->nodeValue)
@@ -62,22 +70,35 @@ class ContentExtractor
             }
 
             $alt = trim((string) $node->attributes?->getNamedItem('alt')?->nodeValue);
+            $class = trim((string) $node->attributes?->getNamedItem('class')?->nodeValue);
+            $id = trim((string) $node->attributes?->getNamedItem('id')?->nodeValue);
+            $width = (int) ($node->attributes?->getNamedItem('width')?->nodeValue ?? 0);
+            $height = (int) ($node->attributes?->getNamedItem('height')?->nodeValue ?? 0);
+            $absoluteUrl = $this->absolutizeUrl($src, $sourceUrl);
+
             $images[] = [
-                'url' => $this->absolutizeUrl($src, $sourceUrl),
+                'url' => $absoluteUrl,
                 'alt' => Str::limit($alt, 120, ''),
+                'is_logo' => $this->isLikelyLogo($absoluteUrl, $alt, $class, $id, $width, $height),
             ];
         }
 
         $text = trim(implode("\n", array_filter(array_merge($headings, $paragraphs))));
 
+        $images = array_values(array_unique($images, SORT_REGULAR));
+        $nonLogos = array_values(array_filter($images, fn ($image) => !($image['is_logo'] ?? false)));
+        $logos = array_values(array_filter($images, fn ($image) => ($image['is_logo'] ?? false)));
+
         return [
             'title' => $title,
             'description' => $description,
             'business_name' => $businessName,
+            'primary_color' => $this->detectPrimaryColor($raw, $xpath),
             'text' => $text,
             'headings' => $headings,
+            'paragraphs' => $paragraphs,
             'links' => array_values(array_unique($links, SORT_REGULAR)),
-            'images' => array_values(array_unique($images, SORT_REGULAR)),
+            'images' => $nonLogos !== [] ? $nonLogos : array_slice($logos, 0, 1),
         ];
     }
 
@@ -91,6 +112,10 @@ class ContentExtractor
     {
         $result = [];
         foreach ($xpath->query($query) as $node) {
+            if ($this->isHiddenNode($node)) {
+                continue;
+            }
+
             $text = trim(preg_replace('/\s+/', ' ', $node->textContent ?? '') ?? '');
             if ($text !== '') {
                 $result[] = Str::limit($text, 220, '');
@@ -143,5 +168,114 @@ class ContentExtractor
         $dir = Str::contains($path, '/') ? rtrim(dirname($path), '/') : '';
 
         return "{$scheme}://{$host}{$port}{$dir}/{$url}";
+    }
+
+    private function isLikelyLogo(
+        string $url,
+        string $alt,
+        string $class,
+        string $id,
+        int $width,
+        int $height
+    ): bool {
+        $haystack = Str::lower($url.' '.$alt.' '.$class.' '.$id);
+        $logoHints = ['logo', 'brand', 'favicon', 'icon', 'sprite', 'avatar', 'isotype'];
+
+        if (Str::contains($haystack, $logoHints)) {
+            return true;
+        }
+
+        if (($width > 0 && $width <= 220) && ($height > 0 && $height <= 120)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function detectPrimaryColor(string $raw, \DOMXPath $xpath): string
+    {
+        $metaTheme = trim($this->metaContent($xpath, 'theme-color'));
+        if ($this->isValidHexColor($metaTheme)) {
+            return $this->normalizeHexColor($metaTheme);
+        }
+
+        $cssVarPatterns = [
+            '/--wp--preset--color--primary\s*:\s*(#[0-9a-fA-F]{3,8})/i',
+            '/--color-brand-primary(?:-[a-z]+)?\s*:\s*(#[0-9a-fA-F]{3,8})/i',
+            '/--primary(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,8})/i',
+        ];
+
+        foreach ($cssVarPatterns as $pattern) {
+            if (preg_match($pattern, $raw, $matches) === 1 && $this->isValidHexColor($matches[1] ?? '')) {
+                return $this->normalizeHexColor($matches[1]);
+            }
+        }
+
+        if (preg_match_all('/#[0-9a-fA-F]{6}/', $raw, $allHex) > 0) {
+            foreach ($allHex[0] as $hex) {
+                $normalized = $this->normalizeHexColor($hex);
+                if ($this->isUsableAccentColor($normalized)) {
+                    return $normalized;
+                }
+            }
+        }
+
+        return '#22d3ee';
+    }
+
+    private function isValidHexColor(string $value): bool
+    {
+        return preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', trim($value)) === 1;
+    }
+
+    private function normalizeHexColor(string $hex): string
+    {
+        $hex = trim($hex);
+        if (!str_starts_with($hex, '#')) {
+            return '#22d3ee';
+        }
+
+        if (strlen($hex) === 4) {
+            return sprintf(
+                '#%s%s%s%s%s%s',
+                $hex[1], $hex[1], $hex[2], $hex[2], $hex[3], $hex[3]
+            );
+        }
+
+        return strtolower(substr($hex, 0, 7));
+    }
+
+    private function isUsableAccentColor(string $hex): bool
+    {
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) !== 6) {
+            return false;
+        }
+
+        $r = hexdec(substr($hex, 0, 2));
+        $g = hexdec(substr($hex, 2, 2));
+        $b = hexdec(substr($hex, 4, 2));
+        $luma = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) / 255;
+
+        return $luma > 0.18 && $luma < 0.88;
+    }
+
+    private function isHiddenNode(?\DOMNode $node): bool
+    {
+        while ($node instanceof \DOMElement) {
+            $style = Str::lower((string) $node->getAttribute('style'));
+
+            if ($style !== '' && preg_match('/display\s*:\s*none/', $style) === 1) {
+                return true;
+            }
+
+            if ($node->hasAttribute('hidden')) {
+                return true;
+            }
+
+            $node = $node->parentNode;
+        }
+
+        return false;
     }
 }

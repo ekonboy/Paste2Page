@@ -20,6 +20,17 @@ class DemoPageController extends Controller
             'demo' => [
                 'token' => $demo->share_token,
                 'status' => $demo->status,
+            ],
+            'payload' => $importService->resolvedPayload($demo),
+        ]);
+    }
+
+    public function studio(Demo $demo, ImportDemoService $importService): Response
+    {
+        return Inertia::render('Demos/Studio', [
+            'demo' => [
+                'token' => $demo->share_token,
+                'status' => $demo->status,
                 'source_url' => $demo->source_url,
                 'manual_edits' => $demo->manual_edits ?? [],
                 'notes' => $demo->import_notes ?? [],

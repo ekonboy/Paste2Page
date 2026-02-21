@@ -25,6 +25,10 @@ class QuickEditDemoRequest extends FormRequest
             'headline' => ['nullable', 'string', 'max:180'],
             'subheadline' => ['nullable', 'string', 'max:320'],
             'cta_label' => ['nullable', 'string', 'max:120'],
+            'theme_mode' => ['nullable', 'in:light,dark'],
+            'hero_layout' => ['nullable', 'in:auto,image,text'],
+            'hero_image_asset_id' => ['nullable', 'string', 'max:80'],
+            'primary_color' => ['nullable', 'regex:/^#(?:[0-9a-fA-F]{6})$/'],
         ];
     }
 }
